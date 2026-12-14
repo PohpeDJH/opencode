@@ -105,6 +105,25 @@ describe("shell", () => {
       })
     })
 
+    test.each([
+      ["Git for Windows cmd", "Git/cmd/git.exe", "Git/bin/bash.exe"],
+      ["Git Bash mingw64", "Git/mingw64/bin/git.exe", "Git/bin/bash.exe"],
+      ["MSYS2 ucrt64", "msys64/ucrt64/bin/git.exe", "msys64/usr/bin/bash.exe"],
+    ])("finds Git Bash from the git on PATH (%s)", async (_, git, bash) => {
+      await using directory = await tmpdir()
+      for (const file of [git, bash]) {
+        await fs.mkdir(path.join(directory.path, path.dirname(file)), { recursive: true })
+        await fs.writeFile(path.join(directory.path, file), "exe")
+      }
+      const prev = process.env.PATH
+      process.env.PATH = path.join(directory.path, path.dirname(git))
+      try {
+        expect(ShellSelect.gitbash()).toBe(path.join(directory.path, bash))
+      } finally {
+        process.env.PATH = prev
+      }
+    })
+
     test("resolves /usr/bin/bash from env to Git Bash", async () => {
       const bash = ShellSelect.gitbash()
       if (!bash) return

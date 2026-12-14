@@ -23,6 +23,8 @@ const META: Record<string, { deny?: boolean; login?: boolean; ps?: boolean }> = 
   zsh: { login: true },
 }
 
+const MINGW = new Set(["mingw32", "mingw64", "ucrt64", "clang32", "clang64", "clangarm64"])
+
 export type Item = {
   path: string
   name: string
@@ -134,8 +136,13 @@ export function gitbash(options?: Options, bin?: string) {
   if (options?.gitbash) return options.gitbash
   const git = findExecutable("git", bin)
   if (!git) return
-  const file = path.join(git, "..", "..", "bin", "bash.exe")
-  if (stat(file)?.size) return file
+  // Git for Windows has git in `cmd\` or `bin\`, and inside Git Bash in `mingw64\bin\`. MSYS2 has it in a prefix
+  // such as `ucrt64\bin\` and bash in `usr\bin\`.
+  const parent = path.dirname(path.dirname(git))
+  const root = MINGW.has(path.basename(parent).toLowerCase()) ? path.dirname(parent) : parent
+  return [path.join(root, "bin", "bash.exe"), path.join(root, "usr", "bin", "bash.exe")].find(
+    (file) => stat(file)?.size,
+  )
 }
 
 function fallback(bin?: string) {
